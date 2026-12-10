@@ -1,0 +1,56 @@
+{
+	"name": "arbe/ad-network-bridge",
+	"description": "Turns content from other plugins into Ad Network ads, starting with Pulse Question questions as HTML ads built from templates.",
+	"type": "wordpress-plugin",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"php": ">=8.1",
+		"bignall/wp-foundation": "^0.1.11"
+	},
+	"require-dev": {
+		"brain/monkey": "^2.6",
+		"brianhenryie/strauss": "^0.19",
+		"phpunit/phpunit": "^9.6"
+	},
+	"autoload": {
+		"psr-4": {
+			"AdNetworkBridge\\": "src/"
+		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"AdNetworkBridge\\Tests\\": "tests/"
+		}
+	},
+	"extra": {
+		"strauss": {
+			"target_directory": "vendor-prefixed",
+			"namespace_prefix": "AdNetworkBridge\\Vendor\\",
+			"classmap_prefix": "AdNetworkBridge_Vendor_",
+			"packages": [
+				"bignall/wp-foundation"
+			],
+			"delete_vendor_packages": true
+		}
+	},
+	"scripts": {
+		"prefix-namespaces": [
+			"strauss",
+			"@composer dump-autoload"
+		],
+		"post-install-cmd": [
+			"@prefix-namespaces"
+		],
+		"post-update-cmd": [
+			"@prefix-namespaces"
+		],
+		"test": "phpunit"
+	},
+	"config": {
+		"platform": {
+			"php": "8.1.0"
+		},
+		"platform-check": false,
+		"sort-packages": true
+	}
+}

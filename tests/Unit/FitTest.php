@@ -1,0 +1,40 @@
+<?php
+/**
+ * @package AdNetworkBridge
+ */
+
+declare(strict_types=1);
+
+namespace AdNetworkBridge\Tests\Unit;
+
+use AdNetworkBridge\Templates\Fit;
+
+final class FitTest extends TestCase {
+
+	public function test_short_text_gets_the_starting_size(): void {
+		$this->assertSame( 28, Fit::size( 28, 264, 150, 28, 15 )['size'] );
+	}
+
+	public function test_longer_text_gets_smaller_type(): void {
+		$short = Fit::size( 28, 264, 100, 28, 12 )['size'];
+		$long  = Fit::size( 82, 264, 100, 28, 12 )['size'];
+		$this->assertLessThan( $short, $long );
+	}
+
+	public function test_never_goes_below_the_floor(): void {
+		$this->assertSame( 14, Fit::size( 500, 100, 20, 30, 14 )['size'] );
+	}
+
+	public function test_fitted_lines_stay_inside_the_box(): void {
+		foreach ( array( 10, 28, 55, 82, 140 ) as $length ) {
+			$fit = Fit::size( $length, 214, 74, 21, 13 );
+			$this->assertLessThanOrEqual( 75, $fit['max_height'], "length {$length}" );
+		}
+	}
+
+	public function test_clip_height_is_whole_lines(): void {
+		$fit  = Fit::size( 30, 300, 50, 20, 12 );
+		$line = $fit['size'] * Fit::LINE_HEIGHT;
+		$this->assertEqualsWithDelta( round( $fit['max_height'] / $line ), $fit['max_height'] / $line, 0.06 );
+	}
+}
