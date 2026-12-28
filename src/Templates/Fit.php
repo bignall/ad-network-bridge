@@ -51,7 +51,7 @@ final class Fit {
 			$per_line = max( 1, (int) floor( $width / ( $fs * self::CHAR_WIDTH ) ) );
 			$lines    = (int) ceil( max( 1, $length ) * self::WRAP_SLACK / $per_line );
 			if ( is_string( $text ) ) {
-				$lines = max( $lines, self::wrapped( $text, max( 1, (int) floor( $width / ( $fs * self::WORD_WIDTH ) ) ) ) );
+				$lines = max( $lines, self::lines( $text, max( 1, (int) floor( $width / ( $fs * self::WORD_WIDTH ) ) ) ) );
 			}
 			if ( $lines * $fs * self::LINE_HEIGHT <= $height ) {
 				$size = $fs;
@@ -70,7 +70,7 @@ final class Fit {
 	}
 
 	/** How many lines a text takes when it wraps between words, at $per_line characters a line. */
-	private static function wrapped( string $text, int $per_line ): int {
+	public static function lines( string $text, int $per_line ): int {
 		$lines = 1;
 		$used  = 0;
 		foreach ( preg_split( '/\s+/u', trim( $text ) ) ?: array() as $word ) {
@@ -83,5 +83,19 @@ final class Fit {
 			}
 		}
 		return $lines;
+	}
+
+	/** The text, or as many whole words of it as fit in $lines lines, ending in "…". */
+	public static function trim( string $text, int $per_line, int $lines ): string {
+		$text = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+		if ( self::lines( $text, $per_line ) <= $lines ) {
+			return $text;
+		}
+		$words = explode( ' ', $text );
+		do {
+			array_pop( $words );
+			$short = rtrim( implode( ' ', $words ), ' .,;:!?-–—…' ) . '…';
+		} while ( count( $words ) > 1 && self::lines( $short, $per_line ) > $lines );
+		return $short;
 	}
 }

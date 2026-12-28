@@ -146,7 +146,7 @@ final class SettingsPage {
 			$f->text( $p . 'today_label', __( 'Rolling ad label', 'ad-network-bridge' ), __( 'Shown above the title in the rolling ad, where the others show their category.', 'ad-network-bridge' ) );
 		}
 		$f->text( $p . 'button', __( 'Button', 'ad-network-bridge' ) );
-		$f->text( $p . 'button_long', __( 'Button where there\'s room', 'ad-network-bridge' ), __( 'In the billboard and tall ads.', 'ad-network-bridge' ) );
+		$f->text( $p . 'button_long', __( 'Button where there\'s room', 'ad-network-bridge' ), __( 'In the billboard, the widest banner and tall ads.', 'ad-network-bridge' ) );
 		$f->text(
 			$p . 'source',
 			__( 'Source line', 'ad-network-bridge' ),
@@ -234,13 +234,14 @@ final class SettingsPage {
 		$tokens = array(
 			'{title}'                  => __( 'the question (also {question}) or item name', 'ad-network-bridge' ),
 			'{short}'                  => __( 'its short text', 'ad-network-bridge' ),
+			'{blurb}, {bfs}, {bh}'     => __( 'the short text again, trimmed to the room the title leaves (empty when there\'s none), with its font size and height', 'ad-network-bridge' ),
 			'{kicker}'                 => __( 'its category, or the rolling ad\'s label', 'ad-network-bridge' ),
 			'{meta}'                   => __( 'e.g. "3 answers" (also {answers}) or "At Chewy"', 'ad-network-bridge' ),
 			'{image}, {image_alt}'     => __( 'its featured image\'s address and alt text; empty without one', 'ad-network-bridge' ),
 			'{thumb}'                  => __( 'a smaller copy of an item\'s photo, for small spaces; empty for questions', 'ad-network-bridge' ),
 			'{mark}'                   => __( 'shown without an image: "?" for questions, a star for items', 'ad-network-bridge' ),
 			'{fit}'                    => __( 'how images fill their space: "cover" for questions, "contain" for items', 'ad-network-bridge' ),
-			'{button}, {button_long}'  => __( 'button text', 'ad-network-bridge' ),
+			'{button}, {button_long}, {banner}' => __( 'button text: short, long, and long only in the widest banner', 'ad-network-bridge' ),
 			'{foot}'                   => __( 'the source line, or just the site name where it\'s narrow ({source}, {site})', 'ad-network-bridge' ),
 			'{w}, {h}, {ch}'           => __( 'the size inside the border, and the height above the source line, in px', 'ad-network-bridge' ),
 			'{fs}, {qh}'               => __( 'the title\'s font size and clip height, fitted to its length', 'ad-network-bridge' ),

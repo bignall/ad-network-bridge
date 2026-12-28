@@ -25,6 +25,8 @@ final class Bootstrap {
 			->settings( Settings::store() )
 			// Rebuilds that didn't fit in the request that asked for them (see Ads\Queue).
 			->cron( Ads\Queue::HOOK, 'hourly' )
+			// Ads show the short description where there's room.
+			->migration( '0.3.0', array( Ads\Queue::class, 'afterUpdate' ) )
 			->deleteDataOnUninstall( static fn (): bool => (bool) Settings::get( 'remove_data' ) )
 			->onReady( static fn ( Plugin $plugin ) => App::start( $plugin ) );
 	}

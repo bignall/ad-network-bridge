@@ -45,6 +45,13 @@ final class RendererTest extends TestCase {
 		$this->assertSame( '', $this->render( '{if short}<p>{short}</p>{/if}', array( 'short' => '' ) ) );
 	}
 
+	public function test_an_if_inside_another(): void {
+		$tpl = '{if image}A{if short}B{else}C{/if}D{else}E{if short}F{/if}{/if}';
+		$this->assertSame( 'ABD', $this->render( $tpl, array( 'image' => 'x', 'short' => 'y' ) ) );
+		$this->assertSame( 'ACD', $this->render( $tpl, array( 'image' => 'x', 'short' => '' ) ) );
+		$this->assertSame( 'EF', $this->render( $tpl, array( 'image' => '', 'short' => 'y' ) ) );
+	}
+
 	public function test_foot_is_the_whole_line_or_just_the_site(): void {
 		$values = array( 'source' => 'From Example.com · answer it there', 'site' => 'Example.com' );
 		$this->assertSame( 'From Example.com · answer it there', $this->render( '{foot}', $values, array( 'foot_full' => true ) ) );

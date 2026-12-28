@@ -4,8 +4,8 @@
  *
  * - {name} is replaced by a value, escaped for HTML ({image} as a URL). Unknown tokens are left as
  *   they are, and so is Ad Network's {{url}}, which it fills in itself when the ad is shown.
- * - {if name}…{/if} and {if name}…{else}…{/if} keep a part only when the value isn't empty. They
- *   can't be nested.
+ * - {if name}…{/if} and {if name}…{else}…{/if} keep a part only when the value isn't empty. One can
+ *   be inside another.
  *
  * @package AdNetworkBridge
  */
@@ -61,14 +61,21 @@ final class Renderer {
 	 * @param array<string, string> $tokens Token => value.
 	 */
 	public static function fill( string $template, array $tokens ): string {
-		$html = (string) preg_replace_callback(
-			'/\{if ([a-z_]+)\}(.*?)(?:\{else\}(.*?))?\{\/if\}/s',
-			static function ( array $m ) use ( $tokens ): string {
-				$value = $tokens[ $m[1] ] ?? '';
-				return ( '' !== trim( $value ) && '0' !== $value ) ? $m[2] : ( $m[3] ?? '' );
-			},
-			$template
-		);
+		// The innermost ones first (a part with no {if in it), until none are left.
+		$html = $template;
+		do {
+			$html = (string) preg_replace_callback(
+				'/\{if ([a-z_]+)\}((?:(?!\{if ).)*?)\{\/if\}/s',
+				static function ( array $m ) use ( $tokens ): string {
+					$parts = explode( '{else}', $m[2], 2 );
+					$value = $tokens[ $m[1] ] ?? '';
+					return ( '' !== trim( $value ) && '0' !== $value ) ? $parts[0] : ( $parts[1] ?? '' );
+				},
+				$html,
+				-1,
+				$count
+			);
+		} while ( $count > 0 );
 		// {name}, but not the {url} inside {{url}}.
 		return (string) preg_replace_callback(
 			'/(?<!\{)\{([a-z_]+)\}(?!\})/',

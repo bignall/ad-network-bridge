@@ -77,6 +77,14 @@ final class LayoutsTest extends TestCase {
 		$this->assertSame( array_keys( Layouts::labels() ), Layouts::keys() );
 	}
 
+	public function test_the_description_shows_only_when_the_title_leaves_room(): void {
+		$blurb = 'Gluten free, light and crunchy, and good for snack mix as well as breakfast.';
+		$this->assertGreaterThan( 0, Layouts::measure( 'banner', 728, 90, true, 'Rice Chex', true, $blurb )['blurb_lines'] );
+		$this->assertGreaterThan( 0, Layouts::measure( 'rectangle', 300, 250, true, 'Rice Chex', true, $blurb )['blurb_lines'] );
+		$this->assertSame( 0, Layouts::measure( 'banner', 728, 90, true, 'Rice Chex', true )['blurb_lines'] );
+		$this->assertSame( 0, Layouts::measure( 'banner', 728, 90, true, str_repeat( 'long title ', 12 ), true, $blurb )['blurb_lines'] );
+	}
+
 	public function test_built_in_template_counts_as_not_changed(): void {
 		$this->assertTrue( Layouts::sameAsBuiltIn( 'banner', "  \n" . Layouts::template( 'banner' ) . "\n" ) );
 		$this->assertTrue( Layouts::sameAsBuiltIn( 'banner', '' ) );

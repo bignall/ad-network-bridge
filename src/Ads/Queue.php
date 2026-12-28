@@ -29,6 +29,15 @@ final class Queue {
 		self::add( Maker::all() );
 	}
 
+	/** Rebuild every ad after an update that changes the built-in templates. */
+	public static function afterUpdate(): void {
+		if ( did_action( 'init' ) ) {
+			self::everything();
+		} else {
+			add_action( 'init', array( self::class, 'everything' ), 50 ); // Once ads are registered.
+		}
+	}
+
 	/**
 	 * @param list<int> $ads Ads to rebuild.
 	 */
