@@ -1,7 +1,8 @@
 <?php
 /**
  * Keeps the ads in step with their posts: rebuilt when a post or its answer count changes, made
- * when a post goes live, moved to the trash and back with it, and deleted with it.
+ * when a post goes live, paused while it isn't published, moved to the trash and back with it, and
+ * deleted with it.
  *
  * @package AdNetworkBridge
  */
@@ -74,15 +75,15 @@ final class Sync {
 		}
 	}
 
-	/** Rebuild a post's ad, and the rolling ad if the post is today's. */
+	/** Rebuild a post's ad, and the rolling ad if the post is today's or the one it shows. */
 	public static function rebuildFor( Integration $integration, int $post_id ): void {
 		$ad = Maker::adFor( $integration, $post_id );
 		if ( $ad ) {
 			Maker::rebuild( $ad );
 		}
-		if ( $integration->today() === $post_id ) {
+		if ( Integrations::hasToday( $integration ) ) {
 			$today = Maker::todayAd( $integration );
-			if ( $today ) {
+			if ( $today && ( $integration->today() === $post_id || (int) get_post_meta( $today, Maker::SHOWS, true ) === $post_id ) ) {
 				Maker::rebuild( $today );
 			}
 		}

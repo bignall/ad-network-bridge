@@ -17,6 +17,7 @@ declare(strict_types=1);
 namespace AdNetworkBridge\Ads;
 
 use AdNetwork\Ads;
+use AdNetwork\Members;
 use AdNetwork\Sizes;
 use AdNetworkBridge\Integrations\Integration;
 use AdNetworkBridge\Integrations\Integrations;
@@ -34,6 +35,12 @@ final class Maker {
 
 	/** On a post: its ad. */
 	public const AD = '_adn_bridge_ad';
+
+	/** On an ad the Bridge paused, because its post isn't published: the status it had. */
+	public const PAUSED = '_adn_bridge_paused';
+
+	/** On a rolling ad: the post it shows. */
+	public const SHOWS = '_adn_bridge_shows';
 
 	public const TODAY = 'today';
 
@@ -270,12 +277,16 @@ final class Maker {
 		/* translators: 1: integration, e.g. "Pulse Question", 2: e.g. "Today's question" */
 		$title = sprintf( __( '%1$s: %2$s', 'ad-network-bridge' ), $integration->label(), $values['kicker'] );
 		$names = array( (string) Integrations::setting( $integration, 'category' ) );
-		return self::create( $integration, self::source( $integration, self::TODAY ), $title, $values, $names, (int) $post->post_author );
+		$ad    = self::create( $integration, self::source( $integration, self::TODAY ), $title, $values, $names, (int) $post->post_author );
+		if ( ! is_wp_error( $ad ) ) {
+			update_post_meta( $ad, self::SHOWS, $today );
+		}
+		return $ad;
 	}
 
 	/**
-	 * Rebuild an ad the Bridge made, from its post as it is now. Does nothing when the post is gone
-	 * or not published, or nothing changed.
+	 * Rebuild an ad the Bridge made, from its post as it is now. When the post is gone or not
+	 * published the ad is paused instead, since it links there, and it resumes once the post is back.
 	 *
 	 * @return bool Whether the ad changed.
 	 */
@@ -293,7 +304,7 @@ final class Maker {
 		// (get_post( 0 ) would be the current global post.)
 		$post = $post_id > 0 ? get_post( $post_id ) : null;
 		if ( ! $post instanceof \WP_Post || ! $integration->live( $post ) ) {
-			return false;
+			return self::pause( $ad_id );
 		}
 
 		$values = self::values( $integration, $post, $today );
@@ -314,10 +325,58 @@ final class Maker {
 			Ads::setMeta( $ad_id, 'url', $link );
 			$changed = true;
 		}
+		if ( $today ) {
+			update_post_meta( $ad_id, self::SHOWS, $post_id );
+		}
+		if ( self::resume( $ad_id ) ) {
+			$changed = true;
+		}
 		if ( $changed ) {
 			Ads::flushCache();
 		}
 		return $changed;
+	}
+
+	/** Stop showing an ad whose post isn't published, remembering the status it had. */
+	private static function pause( int $ad_id ): bool {
+		$status = (string) get_post_status( $ad_id );
+		if ( ! in_array( $status, array( 'publish', 'future' ), true ) ) {
+			return false;
+		}
+		update_post_meta( $ad_id, self::PAUSED, $status );
+		wp_update_post(
+			array(
+				'ID'          => $ad_id,
+				'post_status' => 'draft',
+			)
+		);
+		return true;
+	}
+
+	/** Show an ad the Bridge paused again. Ads that are drafts for any other reason stay drafts. */
+	private static function resume( int $ad_id ): bool {
+		$status = (string) get_post_meta( $ad_id, self::PAUSED, true );
+		$now    = (string) get_post_status( $ad_id );
+		if ( '' === $status || 'trash' === $now ) {
+			return false;
+		}
+		delete_post_meta( $ad_id, self::PAUSED );
+		if ( 'draft' !== $now ) {
+			return false; // Published or sent for review by hand meanwhile.
+		}
+		wp_update_post(
+			array(
+				'ID'          => $ad_id,
+				// A member could have changed the paused ad, so theirs are reviewed again.
+				'post_status' => Members::isMember( (int) get_post_field( 'post_author', $ad_id ) ) ? 'pending' : $status,
+			)
+		);
+		return true;
+	}
+
+	/** Whether the Bridge paused an ad because its post isn't published. */
+	public static function isPaused( int $ad_id ): bool {
+		return 'draft' === get_post_status( $ad_id ) && '' !== (string) get_post_meta( $ad_id, self::PAUSED, true );
 	}
 
 	/**

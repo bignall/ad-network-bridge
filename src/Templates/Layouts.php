@@ -24,9 +24,12 @@ final class Layouts {
 	private const MIN_WIDTH  = 120;
 	private const MIN_HEIGHT = 40;
 
+	/** Every layout. Kept apart from labels(): the settings need these before translations can load. */
+	private const KEYS = array( 'banner_slim', 'banner', 'banner_small', 'billboard', 'rectangle', 'rectangle_small', 'vertical', 'vertical_narrow' );
+
 	/** @return list<string> */
 	public static function keys(): array {
-		return array_keys( self::labels() );
+		return self::KEYS;
 	}
 
 	/**

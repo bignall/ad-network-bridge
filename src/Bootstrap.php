@@ -30,18 +30,18 @@ final class Bootstrap {
 	}
 
 	/**
-	 * Why the add-on can't run, or null when Ad Network is active and new enough.
+	 * Why the add-on can't run, or null when Ad Network is active and new enough. In English only:
+	 * this runs while plugins load, before translations can.
 	 *
 	 * @internal A WP Foundation requirement.
 	 */
 	public static function adNetworkMissing(): ?string {
 		$version = self::adNetworkVersion();
 		if ( null === $version ) {
-			return __( 'Ad Network Bridge needs the Ad Network plugin. Install and activate Ad Network first.', 'ad-network-bridge' );
+			return 'Ad Network Bridge needs the Ad Network plugin. Install and activate Ad Network first.';
 		}
 		if ( version_compare( $version, self::NEEDS_AD_NETWORK, '<' ) ) {
-			/* translators: 1: needed Ad Network version, 2: installed version */
-			return sprintf( __( 'Ad Network Bridge needs Ad Network %1$s or later (this site has %2$s). Update Ad Network.', 'ad-network-bridge' ), self::NEEDS_AD_NETWORK, $version );
+			return sprintf( 'Ad Network Bridge needs Ad Network %1$s or later (this site has %2$s). Update Ad Network.', self::NEEDS_AD_NETWORK, $version );
 		}
 		return null;
 	}

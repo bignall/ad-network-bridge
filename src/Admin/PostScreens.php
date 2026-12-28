@@ -139,7 +139,11 @@ final class PostScreens {
 				)
 			) . '</p>';
 			echo '<p><a class="button" href="' . esc_url( (string) get_edit_post_link( $ad ) ) . '">' . esc_html__( 'Edit ad', 'ad-network-bridge' ) . '</a></p>';
-			echo '<p class="description">' . esc_html__( 'The ad is rebuilt by itself when this changes.', 'ad-network-bridge' ) . '</p>';
+			echo '<p class="description">' . esc_html(
+				Maker::isPaused( $ad )
+					? __( 'The ad is paused because this isn\'t published. It comes back when you publish this again.', 'ad-network-bridge' )
+					: __( 'The ad is rebuilt by itself when this changes.', 'ad-network-bridge' )
+			) . '</p>';
 			return;
 		}
 		if ( ! $integration->live( $post ) ) {
