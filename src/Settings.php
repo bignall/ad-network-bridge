@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace AdNetworkBridge;
 
 use AdNetworkBridge\Integrations\Integrations;
+use AdNetworkBridge\Integrations\RecommendationShelf;
 use AdNetworkBridge\Templates\Layouts;
 use AdNetworkBridge\Vendor\Bignall\WPFoundation\Settings\Settings as Store;
 
@@ -112,6 +113,9 @@ final class Settings {
 					$out[ $key ] = $current->get( $key );
 				} elseif ( is_int( $defaults[ $key ] ) ) {
 					$out[ $key ] = empty( $input[ $key ] ) ? 0 : 1;
+				} elseif ( 'skip' === $name ) {
+					// Ticked categories. None ticked sends nothing.
+					$out[ $key ] = implode( ',', RecommendationShelf::skipped( $input[ $key ] ?? '' ) );
 				} else {
 					$text        = sanitize_text_field( (string) ( $input[ $key ] ?? '' ) );
 					$out[ $key ] = '' !== $text ? $text : $defaults[ $key ];
