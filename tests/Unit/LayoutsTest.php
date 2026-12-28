@@ -65,6 +65,18 @@ final class LayoutsTest extends TestCase {
 		}
 	}
 
+	public function test_settings_defaults_do_not_translate_anything(): void {
+		// They're read while plugins load; translating then makes WordPress print a notice.
+		foreach ( array( '__', '_x', '_n', 'esc_html__' ) as $function ) {
+			\Brain\Monkey\Functions\expect( $function )->never();
+		}
+		$this->assertArrayHasKey( 'tpl_banner', \AdNetworkBridge\Settings::defaults() );
+	}
+
+	public function test_every_layout_has_a_label(): void {
+		$this->assertSame( array_keys( Layouts::labels() ), Layouts::keys() );
+	}
+
 	public function test_built_in_template_counts_as_not_changed(): void {
 		$this->assertTrue( Layouts::sameAsBuiltIn( 'banner', "  \n" . Layouts::template( 'banner' ) . "\n" ) );
 		$this->assertTrue( Layouts::sameAsBuiltIn( 'banner', '' ) );

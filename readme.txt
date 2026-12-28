@@ -5,7 +5,7 @@ Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
 Requires Plugins: ad-network
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,7 @@ Ad Network Bridge makes Ad Network ads from what's already on your site, so you 
 * One rolling "Today's question" ad that moves on to the new question each day, keeping its views and clicks.
 * Each ad comes in every turned-on Ad Network size that suits it: banners, rectangles and tall sidebar units. Long questions get smaller type instead of being cut off.
 * Ads are rebuilt by themselves when a question is edited or gets answers, and when you change the templates, colours, wording or ad sizes. Versions you add to an ad by hand are left alone.
-* Trashing or deleting a question trashes or deletes its ad.
+* Unpublishing a question pauses its ad until it's published again. Trashing or deleting it trashes or deletes the ad.
 * A small line along the bottom says where the ad comes from ("From PulseQuestion.com · answer it there"). You choose the wording.
 
 **Recommendation Shelf**
@@ -29,7 +29,7 @@ Ad Network Bridge makes Ad Network ads from what's already on your site, so you 
 * An ad for each item, made when it's published. Items from before can get theirs with "Make ads" in the bulk actions of the item list.
 * Shows the item's photo (the whole product, not cropped), name, category, short description, and where to get it: "At Chewy", or "3 places to get it".
 * Links to the item's page, where your store links and affiliate disclosure are.
-* Rebuilt by itself when the item, its photo, its links or your stores change. Trashed or deleted with the item.
+* Rebuilt by itself when the item, its photo, its links or your stores change. Paused while the item isn't published, and trashed or deleted with it.
 * Categories you don't want in ads can be left out.
 
 **Templates**
@@ -39,6 +39,10 @@ Ads are plain HTML built from templates, one for each layout. Use the built-in o
 The ads use inline styles only, so they keep their look when they are shared with your other sites through Ad Network's sharing or the members exchange. Sites that import them need Ad Network 0.26.2 or later, which keeps the layout styles (`display`) these ads use.
 
 == Changelog ==
+
+= 0.2.1 =
+* An ad is paused while its item or question isn't published, so it never links to a missing page. It comes back when you publish it again.
+* Fixed: a "translation loading was triggered too early" notice, and the "headers already sent" warning after it.
 
 = 0.2.0 =
 * New: Recommendation Shelf items as ads, with their own tab under Ads → Bridge.
