@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       Ad Network Bridge
- * Description:       Turns content from your other plugins into Ad Network ads. Starts with Pulse Question: each question becomes an HTML ad built from templates, plus a rolling "today's question" ad.
- * Version:           0.1.0
+ * Description:       Turns content from your other plugins into Ad Network ads. Pulse Question questions and Recommendation Shelf items become HTML ads built from templates, plus a rolling "today's question" ad.
+ * Version:           0.2.0
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Requires Plugins:  ad-network

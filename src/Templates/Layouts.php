@@ -83,10 +83,11 @@ final class Layouts {
 	 * @param int    $w         Ad width.
 	 * @param int    $h         Ad height.
 	 * @param bool   $has_image Whether there's an image to show.
-	 * @param int    $length    The headline's length in characters.
+	 * @param int|string $text  The headline, or only its length in characters.
+	 * @param bool   $has_thumb Whether there's a small image for the layouts that show one.
 	 * @return array<string, int|bool>
 	 */
-	public static function measure( string $layout, int $w, int $h, bool $has_image, int $length ): array {
+	public static function measure( string $layout, int $w, int $h, bool $has_image, int|string $text, bool $has_thumb = false ): array {
 		$full = $w; // The ad's own width, for which sizes the whole source line fits.
 		// Everything inside the 1px border (style attributes can't use box-sizing).
 		$w  -= 2;
@@ -103,57 +104,63 @@ final class Layouts {
 
 		switch ( $layout ) {
 			case 'banner_slim':
-				$fit = Fit::size( $length, $w - 72, $h - 6, 15, 11 );
+				$fit = Fit::size( $text, $w - ( $has_thumb ? 82 : 72 ), $h - 6, 15, 11 );
 				break;
 
 			case 'banner':
 				$wide             = $full > 800;
 				$out['foot_full'] = $wide;
-				$fit              = Fit::size( $length, $w - 112 - ( $wide ? 220 : 130 ), $h - 30, 22, 15 );
+				$fit              = Fit::size( $text, $w - ( $has_thumb ? 138 : 112 ) - ( $wide ? 220 : 130 ), $h - 30, 22, 15 );
 				break;
 
 			case 'banner_small':
 				$out['foot_full'] = false;
-				$fit              = Fit::size( $length, $w - 120, $h - 12, 17, 12 );
+				$fit              = Fit::size( $text, $w - ( $has_thumb ? 192 : 120 ), $h - 12, 17, 12 );
 				break;
 
 			case 'billboard':
 				$out['iw'] = $has_image ? (int) round( $ch * 1.35 ) : $ch;
 				$out['pad'] = 16;
-				$fit        = Fit::size( $length, $w - $out['iw'] - 64 - 270, $ch - 40 - 18 - 56, 34, 20 );
+				$fit        = Fit::size( $text, $w - $out['iw'] - 64 - 270, $ch - 40 - 18 - 56, 34, 20 );
 				break;
 
 			case 'rectangle':
 				if ( $has_image ) {
-					$out['ih']    = (int) round( $ch * 0.36 );
-					$out['inner'] = $ch - $out['ih'] - 24;
-					$fit          = Fit::size( $length, $w - 36, $out['inner'] - 18 - 42, $w > 300 ? 21 : 19, 13 );
+					// A product's photo (one with a thumb) gets more room when its name leaves some.
+					foreach ( $has_thumb ? array( 0.5, 0.43, 0.36 ) : array( 0.36 ) as $share ) {
+						$out['ih']    = (int) round( $ch * $share );
+						$out['inner'] = $ch - $out['ih'] - 24;
+						$fit          = Fit::size( $text, $w - 36, $out['inner'] - 18 - 42, $w > 300 ? 21 : 19, 13 );
+						if ( $fit['fits'] && $fit['size'] >= 16 ) {
+							break;
+						}
+					}
 				} else {
 					$out['inner'] = $ch - 36;
-					$fit          = Fit::size( $length, $w - 36, $out['inner'] - 40 - 46, $w > 300 ? 28 : 25, 15 );
+					$fit          = Fit::size( $text, $w - 36, $out['inner'] - 40 - 46, $w > 300 ? 28 : 25, 15 );
 				}
 				break;
 
 			case 'rectangle_small':
 				$out['pad']   = 12;
 				$out['inner'] = $ch - 24;
-				$fit          = Fit::size( $length, $w - 24, $out['inner'] - 30 - 38, 19, 12 );
+				$fit          = Fit::size( $text, $w - 24, $out['inner'] - ( $has_thumb ? 56 : 30 ) - 38, 19, 12 );
 				break;
 
 			case 'vertical':
 				$out['pad'] = 22;
 				$out['th']  = (int) round( $ch * ( $has_image ? 0.45 : 0.29 ) );
-				$fit        = Fit::size( $length, $w - 44, $ch - $out['th'] - 42 - 18 - 40 - 33 - 46, 30, 18 );
+				$fit        = Fit::size( $text, $w - 44, $ch - $out['th'] - 42 - 18 - 40 - 33 - 46, 30, 18 );
 				break;
 
 			case 'vertical_narrow':
 				$out['pad'] = 12;
 				$out['th']  = (int) round( $ch * ( $has_image ? 0.29 : 0.21 ) );
-				$fit        = Fit::size( $length, $w - 24, $ch - $out['th'] - 26 - 18 - 40 - 30 - 38, 20, 14 );
+				$fit        = Fit::size( $text, $w - 24, $ch - $out['th'] - 26 - 18 - 40 - 30 - 38, 20, 14 );
 				break;
 
 			default:
-				$fit = Fit::size( $length, $w - 36, $ch - 36, 20, 12 );
+				$fit = Fit::size( $text, $w - 36, $ch - 36, 20, 12 );
 		}
 
 		$out['fs'] = $fit['size'];
@@ -173,7 +180,10 @@ final class Layouts {
 		$p = self::foot( '{panel}' );
 		$q = '<div style="font:600 {fs}px/1.18 {serif};color:{ink};max-height:{qh}px;overflow:hidden">{title}</div>';
 		$k = static fn ( int $size ): string => '<div style="font:600 ' . $size . 'px/1.2 {sans};color:{label};margin-bottom:4px">{kicker}</div>';
-		$m = static fn ( int $size ): string => '<div style="flex:none;width:' . $size . 'px;height:' . $size . 'px;border-radius:50%;background:{accent};color:#ffffff;font:700 ' . (int) round( $size * 0.62 ) . 'px/' . $size . 'px {serif};text-align:center">?</div>';
+		$m = static fn ( int $size ): string => '<div style="flex:none;width:' . $size . 'px;height:' . $size . 'px;border-radius:50%;background:{accent};color:#ffffff;font:700 ' . (int) round( $size * 0.62 ) . 'px/' . $size . 'px {serif};text-align:center">{mark}</div>';
+		// A small image in place of the mark, when there is one.
+		$t = static fn ( int $size ): string => '<img src="{thumb}" alt="{image_alt}" width="' . $size . '" height="' . $size . '" style="display:block;flex:none;width:' . $size . 'px;height:' . $size . 'px;object-fit:{fit};border-radius:6px;background:#ffffff">';
+		$s = static fn ( int $thumb, int $mark ): string => '{if thumb}' . $t( $thumb ) . '{else}' . $m( $mark ) . '{/if}';
 		$b = static fn ( int $height, int $font, int $pad, string $label = '{button}' ): string => '<div style="flex:none;height:' . $height . 'px;padding:0 ' . $pad . 'px;border-radius:' . intdiv( $height, 2 ) . 'px;background:{accent};color:#ffffff;font:600 ' . $font . 'px/' . $height . 'px {sans};white-space:nowrap;text-align:center">' . $label . '</div>';
 		$tiny = '<div style="font:300 10px/1.3 {sans};color:#7d858a;white-space:nowrap;margin-top:4px">{foot}</div>';
 		$meta = static fn ( int $size ): string => '<div style="font:500 ' . $size . 'px/1.3 {sans};color:#5d6468">{meta}</div>';
@@ -182,7 +192,7 @@ final class Layouts {
 			case 'banner_slim':
 				$html = $a
 					. '<div style="display:flex;align-items:center;gap:8px;height:{h}px;padding:0 8px">'
-					. $m( 28 )
+					. $s( 38, 28 )
 					. '<div style="flex:1;min-width:0;font:600 {fs}px/1.18 {serif};color:{ink};max-height:{qh}px;overflow:hidden">{title}</div>'
 					. '<div style="flex:none;color:{accent};font:700 20px/1 {sans}">&rsaquo;</div>'
 					. '</div></a>';
@@ -191,7 +201,7 @@ final class Layouts {
 			case 'banner':
 				$html = $a
 					. '<div style="display:flex;align-items:center;gap:16px;height:{h}px;padding:0 18px">'
-					. $m( 44 )
+					. $s( 70, 44 )
 					. '<div style="flex:1;min-width:0">' . $k( 12 ) . $q . '</div>'
 					. '<div style="flex:none;text-align:center">' . $b( 40, 15, 22 ) . $tiny . '</div>'
 					. '</div></a>';
@@ -200,6 +210,7 @@ final class Layouts {
 			case 'banner_small':
 				$html = $a
 					. '<div style="display:flex;align-items:center;gap:10px;height:{h}px;padding:0 10px">'
+					. '{if thumb}' . $t( 62 ) . '{/if}'
 					. '<div style="flex:1;min-width:0">' . $q . '</div>'
 					. '<div style="flex:none;text-align:center">' . $b( 32, 13, 12 ) . $tiny . '</div>'
 					. '</div></a>';
@@ -208,7 +219,7 @@ final class Layouts {
 			case 'billboard':
 				$html = $a
 					. '<div style="display:flex;height:{ch}px">'
-					. '{if image}<img src="{image}" alt="{image_alt}" width="{iw}" height="{ch}" style="display:block;flex:none;width:{iw}px;height:{ch}px;object-fit:cover">'
+					. '{if image}<img src="{image}" alt="{image_alt}" width="{iw}" height="{ch}" style="display:block;flex:none;width:{iw}px;height:{ch}px;object-fit:{fit}">'
 					. '{else}<div style="flex:none;display:flex;align-items:center;justify-content:center;width:{iw}px;height:{ch}px;background:{panel}">' . $m( 100 ) . '</div>{/if}'
 					. '<div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:20px 32px">'
 					. $k( 14 ) . $q
@@ -221,7 +232,7 @@ final class Layouts {
 
 			case 'rectangle':
 				$html = $a
-					. '{if image}<img src="{image}" alt="{image_alt}" width="{w}" height="{ih}" style="display:block;width:{w}px;height:{ih}px;object-fit:cover">'
+					. '{if image}<img src="{image}" alt="{image_alt}" width="{w}" height="{ih}" style="display:block;width:{w}px;height:{ih}px;object-fit:{fit}">'
 					. '<div style="display:flex;flex-direction:column;height:{inner}px;padding:12px 18px">'
 					. $k( 12 )
 					. '<div style="flex:1;min-height:0">' . $q . '</div>'
@@ -237,7 +248,7 @@ final class Layouts {
 			case 'rectangle_small':
 				$html = $a
 					. '<div style="display:flex;flex-direction:column;height:{inner}px;padding:12px;background:{panel}">'
-					. '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' . $m( 22 ) . '<div style="font:600 11px/1.2 {sans};color:{label}">{kicker}</div></div>'
+					. '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' . $s( 48, 22 ) . '<div style="font:600 11px/1.2 {sans};color:{label}">{kicker}</div></div>'
 					. '<div style="flex:1;min-height:0">' . $q . '</div>'
 					. '<div style="display:flex;margin-top:8px">' . $b( 30, 13, 14, '{button} &rsaquo;' ) . '</div>'
 					. '</div>' . $p . '</a>';
@@ -248,7 +259,7 @@ final class Layouts {
 				$narrow = 'vertical_narrow' === $layout;
 				$html   = $a
 					. '<div style="display:flex;flex-direction:column;height:{ch}px">'
-					. '{if image}<img src="{image}" alt="{image_alt}" width="{w}" height="{th}" style="display:block;flex:none;width:{w}px;height:{th}px;object-fit:cover">'
+					. '{if image}<img src="{image}" alt="{image_alt}" width="{w}" height="{th}" style="display:block;flex:none;width:{w}px;height:{th}px;object-fit:{fit}">'
 					. '{else}<div style="flex:none;display:flex;align-items:center;justify-content:center;height:{th}px;background:{panel}">' . $m( $narrow ? 64 : 96 ) . '</div>{/if}'
 					. '<div style="flex:1;min-height:0;display:flex;flex-direction:column;padding:' . ( $narrow ? '14px 12px 12px' : '20px 22px 22px' ) . '">'
 					. $k( $narrow ? 12 : 13 ) . $q

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace AdNetworkBridge;
 
+use AdNetworkBridge\Integrations\Integrations;
 use AdNetworkBridge\Templates\Layouts;
 use AdNetworkBridge\Vendor\Bignall\WPFoundation\Settings\Settings as Store;
 
@@ -44,16 +45,12 @@ final class Settings {
 			'color_panel'     => '#e7f7f6',
 			'color_label'     => '#028a84',
 			'remove_data'     => 0,
-
-			// Pulse Question.
-			'pq_each'         => 1,
-			'pq_today'        => 1,
-			'pq_category'     => 'Questions',
-			'pq_today_label'  => "Today's question",
-			'pq_button'       => 'Answer',
-			'pq_button_long'  => 'Answer this question',
-			'pq_source'       => 'From {site} · answer it there',
 		);
+		foreach ( Integrations::builtIn() as $integration ) {
+			foreach ( $integration->defaults() as $key => $value ) {
+				$out[ $integration->prefix() . '_' . $key ] = $value;
+			}
+		}
 		foreach ( Layouts::keys() as $layout ) {
 			$out[ 'tpl_' . $layout ] = '';
 		}
@@ -104,18 +101,21 @@ final class Settings {
 		}
 		$out['remove_data'] = empty( $input['remove_data'] ) ? 0 : 1;
 
-		// Pulse Question's tab is only on the page while Pulse Question is active: keep its settings
-		// as they are when it wasn't there to send them.
-		if ( array_key_exists( 'pq_category', $input ) ) {
-			$out['pq_each']  = empty( $input['pq_each'] ) ? 0 : 1;
-			$out['pq_today'] = empty( $input['pq_today'] ) ? 0 : 1;
-			foreach ( array( 'pq_category', 'pq_today_label', 'pq_button', 'pq_button_long', 'pq_source' ) as $key ) {
-				$text        = sanitize_text_field( (string) ( $input[ $key ] ?? '' ) );
-				$out[ $key ] = '' !== $text ? $text : $defaults[ $key ];
-			}
-		} else {
-			foreach ( array( 'pq_each', 'pq_today', 'pq_category', 'pq_today_label', 'pq_button', 'pq_button_long', 'pq_source' ) as $key ) {
-				$out[ $key ] = $current->get( $key );
+		// An integration's tab is only on the page while its plugin is active: keep its settings as
+		// they are when it wasn't there to send them.
+		foreach ( Integrations::builtIn() as $integration ) {
+			$prefix = $integration->prefix() . '_';
+			$sent   = array_key_exists( $prefix . 'category', $input );
+			foreach ( array_keys( $integration->defaults() ) as $name ) {
+				$key = $prefix . $name;
+				if ( ! $sent ) {
+					$out[ $key ] = $current->get( $key );
+				} elseif ( is_int( $defaults[ $key ] ) ) {
+					$out[ $key ] = empty( $input[ $key ] ) ? 0 : 1;
+				} else {
+					$text        = sanitize_text_field( (string) ( $input[ $key ] ?? '' ) );
+					$out[ $key ] = '' !== $text ? $text : $defaults[ $key ];
+				}
 			}
 		}
 

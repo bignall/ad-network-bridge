@@ -1,6 +1,6 @@
 {
 	"name": "arbe/ad-network-bridge",
-	"description": "Turns content from other plugins into Ad Network ads, starting with Pulse Question questions as HTML ads built from templates.",
+	"description": "Turns content from other plugins into Ad Network ads, such as Pulse Question questions and Recommendation Shelf items, as HTML ads built from templates.",
 	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
 	"require": {

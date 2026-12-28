@@ -1,6 +1,6 @@
 # Ad Network Bridge
 
-A WordPress add-on for [Ad Network](https://github.com/bignall/ad-network) that turns content from other plugins into ads. The first integration is Pulse Question: each question becomes an HTML ad, and a rolling ad always shows today's question.
+A WordPress add-on for [Ad Network](https://github.com/bignall/ad-network) that turns content from other plugins into ads. Pulse Question questions and Recommendation Shelf items each become an HTML ad, and a rolling ad always shows today's question.
 
 The design is in Ad Network's [`docs/bridge-addon-spec.md`](https://github.com/bignall/ad-network/blob/main/docs/bridge-addon-spec.md).
 

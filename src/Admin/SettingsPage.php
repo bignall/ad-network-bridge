@@ -94,9 +94,9 @@ final class SettingsPage {
 		);
 
 		$f->heading( __( 'Colours', 'ad-network-bridge' ), __( 'Used by the built-in templates. Changing them rebuilds every ad.', 'ad-network-bridge' ) );
-		$f->color( 'color_button', __( 'Buttons and the "?" mark', 'ad-network-bridge' ), '', '#fb3f03' );
+		$f->color( 'color_button', __( 'Buttons and the "?" or star', 'ad-network-bridge' ), '', '#fb3f03' );
 		$f->color( 'color_panel', __( 'Panels', 'ad-network-bridge' ), __( 'The background of ads without an image.', 'ad-network-bridge' ), '#e7f7f6' );
-		$f->color( 'color_label', __( 'Labels', 'ad-network-bridge' ), __( 'The category or "Today\'s question" above the question.', 'ad-network-bridge' ), '#028a84' );
+		$f->color( 'color_label', __( 'Labels', 'ad-network-bridge' ), __( 'The category or "Today\'s question" above the title.', 'ad-network-bridge' ), '#028a84' );
 
 		$f->heading( __( 'Uninstall', 'ad-network-bridge' ) );
 		$f->checkbox( 'remove_data', __( 'Remove data', 'ad-network-bridge' ), __( 'Delete these settings when the plugin is deleted. The ads it made stay in Ads.', 'ad-network-bridge' ) );
@@ -112,31 +112,38 @@ final class SettingsPage {
 			__( 'Make an ad when each one goes live', 'ad-network-bridge' ),
 			__( 'It links to its page. For ones that went live before, use "Make ads" in the bulk actions of their list.', 'ad-network-bridge' )
 		);
-		$f->checkbox(
-			$p . 'today',
-			__( 'Rolling ad', 'ad-network-bridge' ),
-			__( 'Keep one ad that always shows today\'s', 'ad-network-bridge' ),
-			__( 'Rebuilt each day for the new one, keeping its views and clicks.', 'ad-network-bridge' )
-		);
-		$f->html(
-			__( 'Rolling ad now', 'ad-network-bridge' ),
-			static function () use ( $integration ): void {
-				$ad = Maker::todayAd( $integration );
-				if ( $ad ) {
-					$status = get_post_status_object( (string) get_post_status( $ad ) );
-					echo '<a href="' . esc_url( (string) get_edit_post_link( $ad ) ) . '">' . esc_html( get_the_title( $ad ) ) . '</a> (' . esc_html( $status ? (string) $status->label : '' ) . ')';
-				} elseif ( $integration->today() ) {
-					echo '<a class="button" href="' . esc_url( PostScreens::todayUrl( $integration ) ) . '">' . esc_html__( 'Make it now', 'ad-network-bridge' ) . '</a> ';
-					echo '<span class="description">' . esc_html__( 'Otherwise it\'s made with the next one.', 'ad-network-bridge' ) . '</span>';
-				} else {
-					echo '<span class="description">' . esc_html__( 'Made with the first one.', 'ad-network-bridge' ) . '</span>';
+		if ( Integrations::hasToday( $integration ) ) {
+			$f->checkbox(
+				$p . 'today',
+				__( 'Rolling ad', 'ad-network-bridge' ),
+				__( 'Keep one ad that always shows today\'s', 'ad-network-bridge' ),
+				__( 'Rebuilt each day for the new one, keeping its views and clicks.', 'ad-network-bridge' )
+			);
+			$f->html(
+				__( 'Rolling ad now', 'ad-network-bridge' ),
+				static function () use ( $integration ): void {
+					$ad = Maker::todayAd( $integration );
+					if ( $ad ) {
+						$status = get_post_status_object( (string) get_post_status( $ad ) );
+						echo '<a href="' . esc_url( (string) get_edit_post_link( $ad ) ) . '">' . esc_html( get_the_title( $ad ) ) . '</a> (' . esc_html( $status ? (string) $status->label : '' ) . ')';
+					} elseif ( $integration->today() ) {
+						echo '<a class="button" href="' . esc_url( PostScreens::todayUrl( $integration ) ) . '">' . esc_html__( 'Make it now', 'ad-network-bridge' ) . '</a> ';
+						echo '<span class="description">' . esc_html__( 'Otherwise it\'s made with the next one.', 'ad-network-bridge' ) . '</span>';
+					} else {
+						echo '<span class="description">' . esc_html__( 'Made with the first one.', 'ad-network-bridge' ) . '</span>';
+					}
 				}
-			}
-		);
+			);
+		}
 
 		$f->heading( __( 'Wording', 'ad-network-bridge' ), __( 'Changing these rebuilds every ad.', 'ad-network-bridge' ) );
 		$f->text( $p . 'category', __( 'Ad category', 'ad-network-bridge' ), __( 'New ads go in this ad category, and in one named after each of their own categories. You can change an ad\'s categories in Ads afterwards.', 'ad-network-bridge' ) );
-		$f->text( $p . 'today_label', __( 'Rolling ad label', 'ad-network-bridge' ), __( 'Shown above the question in the rolling ad, where the others show their category.', 'ad-network-bridge' ) );
+		if ( array_key_exists( 'skip', $integration->defaults() ) ) {
+			$f->text( $p . 'skip', __( 'Leave out these categories', 'ad-network-bridge' ), __( 'Categories that shouldn\'t show in ads or become ad categories, by name, separated by commas. The ones under them are left out too. Items in them can still have ads.', 'ad-network-bridge' ), class: 'large-text' );
+		}
+		if ( Integrations::hasToday( $integration ) ) {
+			$f->text( $p . 'today_label', __( 'Rolling ad label', 'ad-network-bridge' ), __( 'Shown above the title in the rolling ad, where the others show their category.', 'ad-network-bridge' ) );
+		}
 		$f->text( $p . 'button', __( 'Button', 'ad-network-bridge' ) );
 		$f->text( $p . 'button_long', __( 'Button where there\'s room', 'ad-network-bridge' ), __( 'In the billboard and tall ads.', 'ad-network-bridge' ) );
 		$f->text(
@@ -196,22 +203,24 @@ final class SettingsPage {
 
 		$f->heading( __( 'Preview', 'ad-network-bridge' ), __( 'With the saved templates.', 'ad-network-bridge' ) );
 		foreach ( Integrations::active() as $integration ) {
-			$f->html( '', static fn () => self::preview( $integration ) );
-			break;
+			$f->html( $integration->label(), static fn () => self::preview( $integration ) );
 		}
 	}
 
 	public static function tokenHelp(): void {
 		$tokens = array(
-			'{title}'                  => __( 'the question (also {question})', 'ad-network-bridge' ),
+			'{title}'                  => __( 'the question (also {question}) or item name', 'ad-network-bridge' ),
 			'{short}'                  => __( 'its short text', 'ad-network-bridge' ),
 			'{kicker}'                 => __( 'its category, or the rolling ad\'s label', 'ad-network-bridge' ),
-			'{meta}'                   => __( 'e.g. "3 answers" (also {answers})', 'ad-network-bridge' ),
+			'{meta}'                   => __( 'e.g. "3 answers" (also {answers}) or "At Chewy"', 'ad-network-bridge' ),
 			'{image}, {image_alt}'     => __( 'its featured image\'s address and alt text; empty without one', 'ad-network-bridge' ),
+			'{thumb}'                  => __( 'a smaller copy of an item\'s photo, for small spaces; empty for questions', 'ad-network-bridge' ),
+			'{mark}'                   => __( 'shown without an image: "?" for questions, a star for items', 'ad-network-bridge' ),
+			'{fit}'                    => __( 'how images fill their space: "cover" for questions, "contain" for items', 'ad-network-bridge' ),
 			'{button}, {button_long}'  => __( 'button text', 'ad-network-bridge' ),
 			'{foot}'                   => __( 'the source line, or just the site name where it\'s narrow ({source}, {site})', 'ad-network-bridge' ),
 			'{w}, {h}, {ch}'           => __( 'the size inside the border, and the height above the source line, in px', 'ad-network-bridge' ),
-			'{fs}, {qh}'               => __( 'the question\'s font size and clip height, fitted to its length', 'ad-network-bridge' ),
+			'{fs}, {qh}'               => __( 'the title\'s font size and clip height, fitted to its length', 'ad-network-bridge' ),
 			'{accent}, {panel}, {label}, {ink}, {serif}, {sans}' => __( 'colours and fonts', 'ad-network-bridge' ),
 			'{target}'                 => __( 'opens in a new tab, if Ad Network is set to', 'ad-network-bridge' ),
 			'{{url}}'                  => __( 'the ad\'s link: Ad Network fills it in, and counts the click', 'ad-network-bridge' ),

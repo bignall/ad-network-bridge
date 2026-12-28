@@ -38,6 +38,11 @@ interface Integration {
 	 * line such as "3 answers"), category, image (URL or ""), image_alt, link (where the ad goes),
 	 * and any extra tokens of its own.
 	 *
+	 * Optional: kicker (the label above the title when there's no category), mark (the sign shown
+	 * without an image, "?" if not given), thumb (a small image's URL, for the banners and small
+	 * rectangles that otherwise show the mark), and fit ("contain" to show whole images; they fill
+	 * their space if not given).
+	 *
 	 * @return array<string, string>
 	 */
 	public function values( \WP_Post $post ): array;
@@ -53,8 +58,9 @@ interface Integration {
 	public function today(): int;
 
 	/**
-	 * Its settings and their defaults: each, today, category, today_label, button, button_long,
-	 * source. Stored with the prefix, e.g. "pq_each".
+	 * Its settings and their defaults: each, category, button, button_long, source; today and
+	 * today_label if it has a rolling ad; and skip if some of its categories can be left out.
+	 * Stored with the prefix, e.g. "pq_each".
 	 *
 	 * @return array<string, string|int>
 	 */
