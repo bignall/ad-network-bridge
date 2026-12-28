@@ -1,7 +1,8 @@
 <?php
 /**
  * On an integration's post screens: an "Ad" box on the edit screen, a "Make ad" row action, and a
- * "Make ads" bulk action for posts that already went live.
+ * "Make ads" bulk action for posts that already went live. Recommendation Shelf items have the box
+ * as a tab of the item editor, with a field for the ad's own text.
  *
  * @package AdNetworkBridge
  */
@@ -12,8 +13,11 @@ namespace AdNetworkBridge\Admin;
 
 use AdNetwork\Ads;
 use AdNetworkBridge\Ads\Maker;
+use AdNetworkBridge\Ai\AdWriter;
+use AdNetworkBridge\App;
 use AdNetworkBridge\Integrations\Integration;
 use AdNetworkBridge\Integrations\Integrations;
+use AdNetworkBridge\Integrations\RecommendationShelf;
 
 final class PostScreens {
 
@@ -21,12 +25,16 @@ final class PostScreens {
 	public const ACTION_TODAY = 'adn_bridge_today';
 	public const BULK         = 'adn_bridge_make_ads';
 
+	private const NONCE = 'adn_bridge_text_nonce';
+
 	public static function init(): void {
 		add_action( 'admin_init', array( self::class, 'hookTypes' ) );
 		add_action( 'add_meta_boxes', array( self::class, 'addBox' ), 10, 2 );
 		add_action( 'admin_post_' . self::ACTION_MAKE, array( self::class, 'make' ) );
 		add_action( 'admin_post_' . self::ACTION_TODAY, array( self::class, 'makeToday' ) );
 		add_action( 'admin_notices', array( self::class, 'notice' ) );
+		add_action( 'save_post_' . RecommendationShelf::POST_TYPE, array( self::class, 'saveText' ) );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
 	}
 
 	/** Who may make ads: someone who can edit ads and the post. */
@@ -35,6 +43,9 @@ final class PostScreens {
 	}
 
 	public static function hookTypes(): void {
+		// Here rather than in init(), so the tab comes after Affiliate Tools' Images tab (also at 10),
+		// and before its Write with AI tab, which is meant to be last (11).
+		add_filter( 'bignall_rs_item_tabs', array( self::class, 'addTab' ), 10, 2 );
 		foreach ( Integrations::active() as $integration ) {
 			$type = $integration->postType();
 			add_filter( 'bulk_actions-edit-' . $type, array( self::class, 'bulkActions' ) );
@@ -119,7 +130,105 @@ final class PostScreens {
 		if ( null === $integration || ! self::canMake() ) {
 			return;
 		}
+		if ( RecommendationShelf::POST_TYPE === $post_type && ! use_block_editor_for_post_type( $post_type ) ) {
+			return; // It has a tab instead. (The block editor doesn't show the item tabs.)
+		}
 		add_meta_box( 'adn-bridge-ad', __( 'Ad', 'ad-network-bridge' ), array( self::class, 'box' ), $post_type, 'side', 'low' );
+	}
+
+	/**
+	 * Recommendation Shelf's item editor: the Ad tab.
+	 *
+	 * @param mixed $tabs Extra tabs.
+	 * @param mixed $post Item.
+	 * @return mixed
+	 */
+	public static function addTab( $tabs, $post = null ) {
+		if ( is_array( $tabs ) && $post instanceof \WP_Post && Integrations::forPostType( $post->post_type ) && self::canMake( (int) $post->ID ) ) {
+			$tabs[] = array(
+				'id'     => 'adn-bridge-ad',
+				'label'  => __( 'Ad', 'ad-network-bridge' ),
+				'render' => array( self::class, 'box' ),
+			);
+		}
+		return $tabs;
+	}
+
+	/** Scripts and styles for the ad text field. */
+	public static function assets( string $hook ): void {
+		$screen = get_current_screen();
+		if ( ! $screen || RecommendationShelf::POST_TYPE !== $screen->post_type || ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || ! self::canMake() ) {
+			return;
+		}
+		wp_enqueue_style( 'adn-bridge-item-ad', App::url( 'assets/item-ad.css' ), array(), App::version() );
+		if ( ! AdWriter::ready() ) {
+			return;
+		}
+		wp_enqueue_script( 'adn-bridge-item-ad', App::url( 'assets/item-ad.js' ), array( 'wp-api-fetch' ), App::version(), true );
+		wp_localize_script(
+			'adn-bridge-item-ad',
+			'adnBridgeAd',
+			array(
+				'item' => (int) get_the_ID(),
+				'path' => '/' . AdWriter::NS . AdWriter::ROUTE,
+				'text' => array(
+					'working'   => __( 'Claude is writing…', 'ad-network-bridge' ),
+					'done'      => __( 'Done. Change anything you like, then save the item to update its ad.', 'ad-network-bridge' ),
+					'note'      => __( 'Claude\'s note:', 'ad-network-bridge' ),
+					'failed'    => __( 'Writing failed:', 'ad-network-bridge' ),
+					'putBack'   => __( 'What you had is back.', 'ad-network-bridge' ),
+					'saveFirst' => __( 'Save the item once (as a draft is fine) before writing with AI.', 'ad-network-bridge' ),
+				),
+			)
+		);
+	}
+
+	/** Save an item's ad text. Its ad is rebuilt after this, once the whole item is saved. */
+	public static function saveText( int $post_id ): void {
+		if ( ! isset( $_POST[ self::NONCE ], $_POST['adn_bridge_text'] ) || ! is_string( $_POST['adn_bridge_text'] ) || ! is_string( $_POST[ self::NONCE ] )
+			|| ! wp_verify_nonce( sanitize_key( $_POST[ self::NONCE ] ), 'adn_bridge_text_' . $post_id )
+			|| ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || ! self::canMake( $post_id ) ) {
+			return;
+		}
+		$text = RecommendationShelf::cleanText( sanitize_textarea_field( wp_unslash( $_POST['adn_bridge_text'] ) ) );
+		if ( '' !== $text ) {
+			update_post_meta( $post_id, RecommendationShelf::TEXT, wp_slash( $text ) );
+		} else {
+			delete_post_meta( $post_id, RecommendationShelf::TEXT );
+		}
+	}
+
+	/** The ad text field, with Write with AI when Affiliate Tools can do it. */
+	private static function textField( \WP_Post $post ): void {
+		wp_nonce_field( 'adn_bridge_text_' . $post->ID, self::NONCE, false );
+		?>
+		<label class="adn-bridge-ad__label" for="adn-bridge-text"><?php esc_html_e( 'Ad text', 'ad-network-bridge' ); ?> <span><?php esc_html_e( '(optional)', 'ad-network-bridge' ); ?></span></label>
+		<textarea name="adn_bridge_text" id="adn-bridge-text" class="large-text" rows="2" maxlength="<?php echo esc_attr( (string) RecommendationShelf::TEXT_MAX ); ?>" aria-describedby="adn-bridge-text-help"><?php echo esc_textarea( (string) get_post_meta( $post->ID, RecommendationShelf::TEXT, true ) ); ?></textarea>
+		<p class="description" id="adn-bridge-text-help">
+			<?php
+			/* translators: %d: number of characters */
+			echo esc_html( sprintf( __( 'Shown in the ad under the item\'s name, instead of the short description. Give people a reason to click, with the best part first: up to about %d characters fits most sizes, and longer text is shortened in the small ones.', 'ad-network-bridge' ), AdWriter::AIM ) );
+			?>
+		</p>
+		<?php
+		if ( AdWriter::ready() ) {
+			?>
+			<p class="adn-bridge-ad__ai">
+				<button type="button" class="button adn-bridge-ad__write" aria-describedby="adn-bridge-ai-help"><?php esc_html_e( 'Write with AI', 'ad-network-bridge' ); ?></button>
+				<button type="button" class="button-link adn-bridge-ad__undo" hidden><?php esc_html_e( 'Put back what I had', 'ad-network-bridge' ); ?></button>
+				<span class="description" id="adn-bridge-ai-help"><?php esc_html_e( 'Works from the item\'s descriptions and your review. Each use costs a little on your Anthropic account.', 'ad-network-bridge' ); ?></span>
+			</p>
+			<p class="adn-bridge-ad__status" role="status" aria-live="polite"></p>
+			<?php
+		} elseif ( AdWriter::available() && '' !== AdWriter::settingsUrl() ) {
+			echo '<p class="description">' . wp_kses_post(
+				sprintf(
+					/* translators: %s: link to the AI Writing settings */
+					__( 'Add an Anthropic API key under <a href="%s">AI Writing</a> to have this written with AI.', 'ad-network-bridge' ),
+					esc_url( AdWriter::settingsUrl() )
+				)
+			) . '</p>';
+		}
 	}
 
 	public static function box( \WP_Post $post ): void {
@@ -127,6 +236,19 @@ final class PostScreens {
 		if ( null === $integration ) {
 			return;
 		}
+		if ( RecommendationShelf::POST_TYPE !== $post->post_type ) {
+			self::adStatus( $integration, $post );
+			return;
+		}
+		echo '<div class="adn-bridge-ad">';
+		self::textField( $post );
+		echo '<div class="adn-bridge-ad__made">';
+		self::adStatus( $integration, $post );
+		echo '</div></div>';
+	}
+
+	/** Whether the post has an ad, and the button to make or edit it. */
+	private static function adStatus( Integration $integration, \WP_Post $post ): void {
 		$ad = Maker::adFor( $integration, (int) $post->ID );
 		if ( $ad ) {
 			$status = get_post_status_object( (string) get_post_status( $ad ) );

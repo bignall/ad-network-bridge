@@ -24,8 +24,14 @@ final class RecommendationShelf implements Integration {
 	/** Recommendation Shelf's option holding its stores. */
 	private const STORES = 'bignall_rs_sources';
 
-	/** Item meta the ads show something of: its store links and its photo. */
-	private const META = array( '_bignall_rs_links', '_thumbnail_id' );
+	/** Item meta the ads show something of: its store links, its photo and its ad text. */
+	private const META = array( '_bignall_rs_links', '_thumbnail_id', self::TEXT );
+
+	/** On an item: text for its ad, shown instead of its description. */
+	public const TEXT = '_adn_bridge_text';
+
+	/** The longest ad text, in characters. More wouldn't show in any size. */
+	public const TEXT_MAX = 200;
 
 	public function id(): string {
 		return 'recommendation_shelf';
@@ -60,10 +66,11 @@ final class RecommendationShelf implements Integration {
 		$title  = html_entity_decode( get_the_title( $post ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		$short  = '' !== trim( $post->post_excerpt ) ? $post->post_excerpt : strip_shortcodes( $post->post_content );
 		$stores = $this->stores( (int) $post->ID );
+		$text   = self::cleanText( (string) get_post_meta( (int) $post->ID, self::TEXT, true ) );
 
 		return array(
 			'title'     => $title,
-			'short'     => wp_trim_words( html_entity_decode( wp_strip_all_tags( $short ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), 40, '…' ),
+			'short'     => '' !== $text ? $text : wp_trim_words( html_entity_decode( wp_strip_all_tags( $short ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), 40, '…' ),
 			'meta'      => self::storeLine( $stores ),
 			'store'     => $stores[0] ?? '',
 			'category'  => $names[0] ?? '',
@@ -75,6 +82,16 @@ final class RecommendationShelf implements Integration {
 			'fit'       => 'contain', // Show the whole product.
 			'link'      => (string) get_permalink( $post ),
 		);
+	}
+
+	/** Ad text as one line of plain text, no longer than TEXT_MAX (cut at a word). */
+	public static function cleanText( string $text ): string {
+		$text = trim( (string) preg_replace( '/\s+/u', ' ', sanitize_textarea_field( $text ) ) );
+		if ( mb_strlen( $text ) <= self::TEXT_MAX ) {
+			return $text;
+		}
+		$cut = mb_substr( $text, 0, self::TEXT_MAX );
+		return rtrim( (string) preg_replace( '/\s\S*$/u', '', $cut ), ' ,;:-' ) . '…';
 	}
 
 	/** The item's categories, without the ones the site leaves out of ads. */
