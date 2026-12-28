@@ -22,6 +22,7 @@ use AdNetwork\Sizes;
 use AdNetworkBridge\Integrations\Integration;
 use AdNetworkBridge\Integrations\Integrations;
 use AdNetworkBridge\Settings;
+use AdNetworkBridge\Templates\Fit;
 use AdNetworkBridge\Templates\Layouts;
 use AdNetworkBridge\Templates\Renderer;
 
@@ -185,8 +186,19 @@ final class Maker {
 		$thumb   = '' !== ( $values['thumb'] ?? '' );
 		$out     = array();
 		foreach ( self::sizes() as $key => $size ) {
-			$measure = Layouts::measure( $size['layout'], $size['width'], $size['height'], $image, $title, $thumb );
-			$out[]   = array(
+			// The description, or in a banner, which has no other place for it, e.g. "At Chewy".
+			$blurb = (string) ( $values['short'] ?? '' );
+			if ( '' === trim( $blurb ) && str_starts_with( $size['layout'], 'banner' ) ) {
+				$blurb = (string) ( $values['meta'] ?? '' );
+			}
+			$measure = Layouts::measure( $size['layout'], $size['width'], $size['height'], $image, $title, $thumb, $blurb );
+			$values['blurb'] = $measure['blurb_lines'] ? Fit::trim( $blurb, $measure['blurb_chars'], $measure['blurb_lines'] ) : '';
+
+			// The widest banners have room for the longer button text, unless it's very long.
+			$long             = (string) ( $values['button_long'] ?? '' );
+			$values['banner'] = $measure['foot_full'] && '' !== $long && mb_strlen( $long ) <= 22 ? $long : (string) ( $values['button'] ?? '' );
+
+			$out[] = array(
 				'id'   => self::versionId( $key ),
 				'size' => $key,
 				'type' => Ads::TYPE_HTML,

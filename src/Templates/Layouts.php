@@ -88,9 +88,11 @@ final class Layouts {
 	 * @param bool   $has_image Whether there's an image to show.
 	 * @param int|string $text  The headline, or only its length in characters.
 	 * @param bool   $has_thumb Whether there's a small image for the layouts that show one.
-	 * @return array<string, int|bool>
+	 * @param string $blurb     The description, for the layouts that show it when the headline leaves room.
+	 * @return array<string, int|bool> With "blurb_lines" (0 for no room), "blurb_chars" (a line), {bfs} and
+	 *                                 {bh} for the description.
 	 */
-	public static function measure( string $layout, int $w, int $h, bool $has_image, int|string $text, bool $has_thumb = false ): array {
+	public static function measure( string $layout, int $w, int $h, bool $has_image, int|string $text, bool $has_thumb = false, string $blurb = '' ): array {
 		$full = $w; // The ad's own width, for which sizes the whole source line fits.
 		// Everything inside the 1px border (style attributes can't use box-sizing).
 		$w  -= 2;
@@ -113,12 +115,12 @@ final class Layouts {
 			case 'banner':
 				$wide             = $full > 800;
 				$out['foot_full'] = $wide;
-				$fit              = Fit::size( $text, $w - ( $has_thumb ? 138 : 112 ) - ( $wide ? 220 : 130 ), $h - 30, 22, 15 );
+				$fit              = self::fit( $text, $w - ( $has_thumb ? 138 : 112 ) - ( $wide ? 220 : 130 ), $h - 26, 22, 15, $blurb, 13, 2 );
 				break;
 
 			case 'banner_small':
 				$out['foot_full'] = false;
-				$fit              = Fit::size( $text, $w - ( $has_thumb ? 192 : 120 ), $h - 12, 17, 12 );
+				$fit              = self::fit( $text, $w - ( $has_thumb ? 192 : 120 ), $h - 12, 17, 12, $blurb, 12, 3 );
 				break;
 
 			case 'billboard':
@@ -133,21 +135,21 @@ final class Layouts {
 					foreach ( $has_thumb ? array( 0.5, 0.43, 0.36 ) : array( 0.36 ) as $share ) {
 						$out['ih']    = (int) round( $ch * $share );
 						$out['inner'] = $ch - $out['ih'] - 24;
-						$fit          = Fit::size( $text, $w - 36, $out['inner'] - 18 - 42, $w > 300 ? 21 : 19, 13 );
-						if ( $fit['fits'] && $fit['size'] >= 16 ) {
+						$fit          = self::fit( $text, $w - 36, $out['inner'] - 18 - 42, $w > 300 ? 21 : 19, 13, $blurb, 13, 2 );
+						if ( $fit['fits'] && $fit['size'] >= 16 && ( '' === $blurb || ! empty( $fit['blurb_whole'] ) || ( $fit['blurb_lines'] ?? 0 ) >= 2 ) ) {
 							break;
 						}
 					}
 				} else {
 					$out['inner'] = $ch - 36;
-					$fit          = Fit::size( $text, $w - 36, $out['inner'] - 40 - 46, $w > 300 ? 28 : 25, 15 );
+					$fit          = self::fit( $text, $w - 36, $out['inner'] - 40 - 46, $w > 300 ? 28 : 25, 15, $blurb, 14, 4 );
 				}
 				break;
 
 			case 'rectangle_small':
 				$out['pad']   = 12;
 				$out['inner'] = $ch - 24;
-				$fit          = Fit::size( $text, $w - 24, $out['inner'] - ( $has_thumb ? 56 : 30 ) - 38, 19, 12 );
+				$fit          = self::fit( $text, $w - 24, $out['inner'] - ( $has_thumb ? 56 : 30 ) - 38, 19, 12, $blurb, 12, 3 );
 				break;
 
 			case 'vertical':
@@ -168,7 +170,56 @@ final class Layouts {
 
 		$out['fs'] = $fit['size'];
 		$out['qh'] = $fit['max_height'];
+
+		$out['blurb_lines'] = $fit['blurb_lines'] ?? 0;
+		$out['blurb_chars'] = $fit['blurb_chars'] ?? 0;
+		$out['bfs']         = $fit['blurb_size'] ?? 0;
+		$out['bh']          = $out['blurb_lines'] * self::blurbLine( $out['bfs'] );
 		return $out;
+	}
+
+	/** Height of a line of the description. */
+	private static function blurbLine( int $size ): int {
+		return (int) ceil( $size * 1.3 );
+	}
+
+	/**
+	 * Fit a headline, and the description under it if there's room for a useful part of it with the
+	 * headline still a good size.
+	 *
+	 * @param int|string $text  The headline, or its length.
+	 * @param int        $w     Box width.
+	 * @param int        $h     Box height for both.
+	 * @param int        $base  Headline's largest size.
+	 * @param int        $min   Headline's smallest size.
+	 * @param string     $blurb The description.
+	 * @param int        $size  The description's size.
+	 * @param int        $max   Most lines of it.
+	 * @return array<string, int|bool> Fit::size(), and blurb_lines, blurb_chars, blurb_size and blurb_whole
+	 *                                 when the description fits.
+	 */
+	private static function fit( int|string $text, int $w, int $h, int $base, int $min, string $blurb, int $size, int $max ): array {
+		$alone = Fit::size( $text, $w, $h, $base, $min );
+		if ( '' === trim( $blurb ) ) {
+			return $alone;
+		}
+		$chars = max( 1, (int) floor( $w / ( $size * 0.53 ) ) );
+		$needs = Fit::lines( $blurb, $chars );
+		for ( $lines = min( $needs, $max ); $lines >= 1; $lines-- ) {
+			if ( $lines < $needs && $lines * $chars < 40 ) {
+				break; // Only a few words of it: not worth it.
+			}
+			$fit = Fit::size( $text, $w, $h - $lines * self::blurbLine( $size ) - 3, $base, max( $min, 16 ) );
+			if ( $fit['fits'] ) {
+				return $fit + array(
+					'blurb_lines' => $lines,
+					'blurb_chars' => $chars,
+					'blurb_size'  => $size,
+					'blurb_whole' => $lines >= $needs,
+				);
+			}
+		}
+		return $alone;
 	}
 
 	/** Whether $html is the built-in template for $layout (ignoring whitespace at the ends). */
@@ -181,7 +232,8 @@ final class Layouts {
 		$a = self::open();
 		$f = self::foot( '#ffffff' );
 		$p = self::foot( '{panel}' );
-		$q = '<div style="font:600 {fs}px/1.18 {serif};color:{ink};max-height:{qh}px;overflow:hidden">{title}</div>';
+		$q = '<div style="font:600 {fs}px/1.18 {serif};color:{ink};max-height:{qh}px;overflow:hidden">{title}</div>'
+			. '{if blurb}<div style="font:400 {bfs}px/1.3 {sans};color:#4a5155;margin-top:3px;max-height:{bh}px;overflow:hidden">{blurb}</div>{/if}';
 		$k = static fn ( int $size ): string => '<div style="font:600 ' . $size . 'px/1.2 {sans};color:{label};margin-bottom:4px">{kicker}</div>';
 		$m = static fn ( int $size ): string => '<div style="flex:none;width:' . $size . 'px;height:' . $size . 'px;border-radius:50%;background:{accent};color:#ffffff;font:700 ' . (int) round( $size * 0.62 ) . 'px/' . $size . 'px {serif};text-align:center">{mark}</div>';
 		// A small image in place of the mark, when there is one.
@@ -206,7 +258,7 @@ final class Layouts {
 					. '<div style="display:flex;align-items:center;gap:16px;height:{h}px;padding:0 18px">'
 					. $s( 70, 44 )
 					. '<div style="flex:1;min-width:0">' . $k( 12 ) . $q . '</div>'
-					. '<div style="flex:none;text-align:center">' . $b( 40, 15, 22 ) . $tiny . '</div>'
+					. '<div style="flex:none;text-align:center">' . $b( 40, 15, 22, '{banner}' ) . $tiny . '</div>'
 					. '</div></a>';
 				break;
 

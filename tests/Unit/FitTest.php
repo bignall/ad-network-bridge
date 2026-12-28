@@ -42,6 +42,12 @@ final class FitTest extends TestCase {
 		$this->assertFalse( Fit::size( 500, 100, 20, 30, 14 )['fits'] );
 	}
 
+	public function test_trim_keeps_whole_words(): void {
+		$this->assertSame( 'Soft and sturdy.', Fit::trim( 'Soft and sturdy.', 20, 1 ) );
+		$this->assertSame( 'Soft and sturdy…', Fit::trim( 'Soft and sturdy, for a dog who wriggles', 20, 1 ) );
+		$this->assertLessThanOrEqual( 2, Fit::lines( Fit::trim( str_repeat( 'wriggly dogs ', 20 ), 30, 2 ), 30 ) );
+	}
+
 	public function test_clip_height_is_whole_lines(): void {
 		$fit  = Fit::size( 30, 300, 50, 20, 12 );
 		$line = $fit['size'] * Fit::LINE_HEIGHT;
