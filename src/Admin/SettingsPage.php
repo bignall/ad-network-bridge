@@ -17,6 +17,7 @@ use AdNetworkBridge\Ads\Maker;
 use AdNetworkBridge\Ads\Queue;
 use AdNetworkBridge\Integrations\Integration;
 use AdNetworkBridge\Integrations\Integrations;
+use AdNetworkBridge\Integrations\RecommendationShelf;
 use AdNetworkBridge\Settings;
 use AdNetworkBridge\Templates\Layouts;
 use AdNetworkBridge\Vendor\Bignall\WPFoundation\Plugin;
@@ -138,8 +139,8 @@ final class SettingsPage {
 
 		$f->heading( __( 'Wording', 'ad-network-bridge' ), __( 'Changing these rebuilds every ad.', 'ad-network-bridge' ) );
 		$f->text( $p . 'category', __( 'Ad category', 'ad-network-bridge' ), __( 'New ads go in this ad category, and in one named after each of their own categories. You can change an ad\'s categories in Ads afterwards.', 'ad-network-bridge' ) );
-		if ( array_key_exists( 'skip', $integration->defaults() ) ) {
-			$f->text( $p . 'skip', __( 'Leave out these categories', 'ad-network-bridge' ), __( 'Categories that shouldn\'t show in ads or become ad categories, by name, separated by commas. The ones under them are left out too. Items in them can still have ads.', 'ad-network-bridge' ), class: 'large-text' );
+		if ( $integration instanceof RecommendationShelf ) {
+			$f->html( __( 'Leave out these categories', 'ad-network-bridge' ), static fn () => self::skipList( $integration ) );
 		}
 		if ( Integrations::hasToday( $integration ) ) {
 			$f->text( $p . 'today_label', __( 'Rolling ad label', 'ad-network-bridge' ), __( 'Shown above the title in the rolling ad, where the others show their category.', 'ad-network-bridge' ) );
@@ -155,6 +156,28 @@ final class SettingsPage {
 
 		$f->heading( __( 'Preview', 'ad-network-bridge' ) );
 		$f->html( '', static fn () => self::preview( $integration ) );
+	}
+
+	/** The item categories as checkboxes, to tick the ones that stay out of ads. */
+	private static function skipList( RecommendationShelf $shelf ): void {
+		$choices = $shelf->skipChoices();
+		if ( ! $choices ) {
+			echo '<p class="description">' . esc_html__( 'Shown once you have item categories.', 'ad-network-bridge' ) . '</p>';
+			return;
+		}
+		echo '<fieldset class="adn-bridge-skip"><legend class="screen-reader-text">' . esc_html__( 'Leave out these categories', 'ad-network-bridge' ) . '</legend>';
+		foreach ( $choices as $choice ) {
+			printf(
+				'<div style="padding-left:%1$dpx"><label><input type="checkbox" name="%2$s[%3$s][]" value="%4$s"%5$s> %6$s</label></div>',
+				(int) $choice['depth'] * 22,
+				esc_attr( Settings::OPTION ),
+				esc_attr( $shelf->prefix() . '_skip' ),
+				esc_attr( $choice['slug'] ),
+				checked( $choice['skipped'], true, false ),
+				esc_html( $choice['name'] )
+			);
+		}
+		echo '</fieldset><p class="description">' . esc_html__( 'Tick the ones that shouldn\'t show in ads or become ad categories. The ones under a ticked category are left out too. Items in them can still have ads.', 'ad-network-bridge' ) . '</p>';
 	}
 
 	public static function templatesTab( Fields $f ): void {

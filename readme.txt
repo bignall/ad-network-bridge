@@ -5,7 +5,7 @@ Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
 Requires Plugins: ad-network
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,6 +39,10 @@ Ads are plain HTML built from templates, one for each layout. Use the built-in o
 The ads use inline styles only, so they keep their look when they are shared with your other sites through Ad Network's sharing or the members exchange. Sites that import them need Ad Network 0.26.2 or later, which keeps the layout styles (`display`) these ads use.
 
 == Changelog ==
+
+= 0.2.2 =
+* Categories to leave out of Recommendation Shelf ads are now a list of checkboxes instead of names to type.
+* Fixed: fields on the settings page ran off the right edge when the preview had wide ads.
 
 = 0.2.1 =
 * An ad is paused while its item or question isn't published, so it never links to a missing page. It comes back when you publish it again.

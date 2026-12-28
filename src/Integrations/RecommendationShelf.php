@@ -83,7 +83,7 @@ final class RecommendationShelf implements Integration {
 		if ( ! is_array( $terms ) ) {
 			return array();
 		}
-		$skip = self::skipped( (string) Integrations::setting( $this, 'skip' ) );
+		$skip = self::skipped( Integrations::setting( $this, 'skip' ) );
 		$out  = array();
 		foreach ( $terms as $term ) {
 			if ( ! $skip || ! $this->isSkipped( $term, $skip ) ) {
@@ -168,12 +168,64 @@ final class RecommendationShelf implements Integration {
 	}
 
 	/**
-	 * The categories to leave out, as slugs, from the setting's comma-separated names.
+	 * The categories to leave out, as slugs. They're stored separated by commas; the settings form
+	 * sends a list. (0.2.0 and 0.2.1 stored names as typed, which become slugs here.)
 	 *
+	 * @param mixed $setting Stored or submitted setting.
 	 * @return list<string>
 	 */
-	public static function skipped( string $setting ): array {
-		return array_values( array_filter( array_map( 'sanitize_title', explode( ',', $setting ) ) ) );
+	public static function skipped( $setting ): array {
+		$list = is_array( $setting ) ? array_filter( $setting, 'is_string' ) : explode( ',', (string) $setting );
+		return array_values( array_unique( array_filter( array_map( 'sanitize_title', $list ) ) ) );
+	}
+
+	/**
+	 * Every item category, each followed by the ones under it, for choosing which to leave out.
+	 *
+	 * @return list<array{slug: string, name: string, depth: int, skipped: bool}>
+	 */
+	public function skipChoices(): array {
+		$terms = get_terms(
+			array(
+				'taxonomy'   => self::TAXONOMY,
+				'hide_empty' => false,
+			)
+		);
+		if ( ! is_array( $terms ) ) {
+			return array();
+		}
+		$under = array();
+		foreach ( $terms as $term ) {
+			$under[ (int) $term->parent ][] = $term;
+		}
+		return self::branch( $under, 0, 0, self::skipped( Integrations::setting( $this, 'skip' ) ) );
+	}
+
+	/**
+	 * @param array<int, list<\WP_Term>> $under  Categories by parent.
+	 * @param int                        $parent Parent.
+	 * @param int                        $depth  How deep it is.
+	 * @param list<string>               $skip   Slugs.
+	 * @return list<array{slug: string, name: string, depth: int, skipped: bool}>
+	 */
+	private static function branch( array $under, int $parent, int $depth, array $skip ): array {
+		$out = array();
+		foreach ( $under[ $parent ] ?? array() as $term ) {
+			$out[] = array(
+				'slug'    => (string) $term->slug,
+				'name'    => html_entity_decode( (string) $term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+				'depth'   => $depth,
+				'skipped' => self::matches( $term, $skip ),
+			);
+			$out = array_merge( $out, self::branch( $under, (int) $term->term_id, $depth + 1, $skip ) );
+		}
+		return $out;
+	}
+
+	/** @param list<string> $skip Slugs. */
+	private static function matches( \WP_Term $term, array $skip ): bool {
+		return in_array( $term->slug, $skip, true )
+			|| in_array( sanitize_title( html_entity_decode( (string) $term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ), $skip, true );
 	}
 
 	/**
@@ -187,8 +239,7 @@ final class RecommendationShelf implements Integration {
 			$terms[] = get_term( (int) $id, self::TAXONOMY );
 		}
 		foreach ( $terms as $one ) {
-			if ( $one instanceof \WP_Term
-				&& ( in_array( $one->slug, $skip, true ) || in_array( sanitize_title( html_entity_decode( (string) $one->name, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ), $skip, true ) ) ) {
+			if ( $one instanceof \WP_Term && self::matches( $one, $skip ) ) {
 				return true;
 			}
 		}

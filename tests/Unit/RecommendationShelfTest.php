@@ -27,6 +27,7 @@ final class RecommendationShelfTest extends TestCase {
 		Functions\when( 'sanitize_title' )->alias( static fn ( string $s ): string => trim( (string) preg_replace( '/[^a-z0-9]+/', '-', str_replace( "'", '', strtolower( $s ) ) ), '-' ) );
 		$this->assertSame( array( 'rosinas-gifts', 'sale' ), RecommendationShelf::skipped( "Rosina's Gifts, , Sale," ) );
 		$this->assertSame( array(), RecommendationShelf::skipped( '' ) );
+		$this->assertSame( array( 'rosinas-gifts', 'sale' ), RecommendationShelf::skipped( array( 'rosinas-gifts', 'sale', 'sale', array( 'x' ) ) ) );
 	}
 
 	public function test_only_questions_have_a_rolling_ad(): void {
