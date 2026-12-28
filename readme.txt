@@ -5,7 +5,7 @@ Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
 Requires Plugins: ad-network
-Stable tag: 0.4.0
+Stable tag: 0.4.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,6 +40,9 @@ Ads are plain HTML built from templates, one for each layout. Use the built-in o
 The ads use inline styles only, so they keep their look when they are shared with your other sites through Ad Network's sharing or the members exchange. Sites that import them need Ad Network 0.26.2 or later, which keeps the layout styles (`display`) these ads use.
 
 == Changelog ==
+
+= 0.4.1 =
+* Write with AI writes livelier ad text: it compares several angles and picks the one most likely to earn a click, instead of summing up the item.
 
 = 0.4.0 =
 * The Ad box of a Recommendation Shelf item is now a tab of the item editor.
