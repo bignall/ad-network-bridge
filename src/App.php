@@ -41,6 +41,7 @@ final class App {
 
 		Ads\Queue::init();
 		Ads\Sync::init();
+		Ai\AdWriter::init();
 		// Integrations are collected on init, after the other plugins have loaded and registered theirs.
 		add_action( 'init', array( Integrations\Integrations::class, 'start' ), 30 );
 

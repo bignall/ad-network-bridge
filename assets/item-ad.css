@@ -1,0 +1,11 @@
+/* Ad Network Bridge: the Ad tab (or box) in the item editor. */
+.adn-bridge-ad__label { display: block; margin: 0 0 6px; font-weight: 600; }
+.adn-bridge-ad__label span { font-weight: 400; color: #50575e; }
+.adn-bridge-ad__ai { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0; }
+.adn-bridge-ad__status { margin: 8px 0; padding: 8px 12px; border-inline-start: 4px solid #72aee6; background: #f0f6fc; white-space: pre-line; }
+.adn-bridge-ad__status:empty { display: none; }
+.adn-bridge-ad__status.is-ok { border-color: #00a32a; background: #edfaef; }
+.adn-bridge-ad__status.is-error { border-color: #d63638; background: #fcf0f1; }
+.adn-bridge-ad__made { margin-top: 18px; padding-top: 14px; border-top: 1px solid #dcdcde; }
+.adn-bridge-ad__made > :first-child { margin-top: 0; }
+.adn-bridge-ad__made > :last-child { margin-bottom: 0; }
