@@ -17,7 +17,9 @@ use AdNetworkBridge\Settings;
 final class Sync {
 
 	public static function init(): void {
-		add_action( 'save_post', array( self::class, 'onSave' ), 20, 2 );
+		// After the post's terms, featured image and meta are saved too (the block editor saves them
+		// after save_post).
+		add_action( 'wp_after_insert_post', array( self::class, 'onSave' ), 20, 2 );
 		add_action( 'wp_update_comment_count', array( self::class, 'onCount' ) );
 		add_action( 'trashed_post', array( self::class, 'onTrashed' ) );
 		add_action( 'untrashed_post', array( self::class, 'onUntrashed' ) );

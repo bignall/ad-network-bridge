@@ -32,6 +32,16 @@ final class FitTest extends TestCase {
 		}
 	}
 
+	public function test_long_words_that_wrap_early_get_smaller_type(): void {
+		$text = 'Extra-long name of a really comfortable orthopedic memory foam bed for large dogs';
+		$this->assertLessThan( Fit::size( mb_strlen( $text ), 298, 64, 21, 13 )['size'], Fit::size( $text, 298, 64, 21, 13 )['size'] );
+	}
+
+	public function test_says_whether_the_text_fits(): void {
+		$this->assertTrue( Fit::size( 'Blue harness', 264, 100, 28, 12 )['fits'] );
+		$this->assertFalse( Fit::size( 500, 100, 20, 30, 14 )['fits'] );
+	}
+
 	public function test_clip_height_is_whole_lines(): void {
 		$fit  = Fit::size( 30, 300, 50, 20, 12 );
 		$line = $fit['size'] * Fit::LINE_HEIGHT;

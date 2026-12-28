@@ -35,7 +35,7 @@ final class Integrations {
 			 *
 			 * @param list<Integration> $integrations Integrations.
 			 */
-			$list = (array) apply_filters( 'adn_bridge_integrations', array( new PulseQuestion() ) );
+			$list = (array) apply_filters( 'adn_bridge_integrations', self::builtIn() );
 			$all  = array();
 			foreach ( $list as $integration ) {
 				if ( $integration instanceof Integration ) {
@@ -45,6 +45,15 @@ final class Integrations {
 			self::$all = $all;
 		}
 		return self::$all;
+	}
+
+	/**
+	 * The Bridge's own integrations.
+	 *
+	 * @return list<Integration>
+	 */
+	public static function builtIn(): array {
+		return array( new PulseQuestion(), new RecommendationShelf() );
 	}
 
 	/** @return array<string, Integration> */
@@ -64,6 +73,11 @@ final class Integrations {
 			}
 		}
 		return null;
+	}
+
+	/** Whether an integration has a rolling "today" ad. */
+	public static function hasToday( Integration $integration ): bool {
+		return array_key_exists( 'today', $integration->defaults() );
 	}
 
 	/** One of an integration's settings (see Integration::defaults()). */

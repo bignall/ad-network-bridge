@@ -22,29 +22,40 @@ final class Fit {
 	/** Average character width, as a share of the font size, for a semibold serif. */
 	private const CHAR_WIDTH = 0.55;
 
+	/** The same for the widest of the fallback fonts, used when wrapping the text's own words. */
+	private const WORD_WIDTH = 0.6;
+
 	/** Extra length allowed for words that wrap early. */
 	private const WRAP_SLACK = 1.1;
 
 	/**
-	 * The font size for $length characters in a box.
+	 * The font size for a text in a box.
 	 *
-	 * @param int $length Characters.
-	 * @param int $width  Box width in px.
-	 * @param int $height Box height in px.
-	 * @param int $base   Largest size to try.
-	 * @param int $min    Smallest size to use, even if it doesn't fit.
-	 * @return array{size: int, max_height: int} The size, and the height to clip the text at (whole lines).
+	 * @param int|string $text   The text, or only its length in characters. With the text, long words
+	 *                           that leave a line short are counted too.
+	 * @param int        $width  Box width in px.
+	 * @param int        $height Box height in px.
+	 * @param int        $base   Largest size to try.
+	 * @param int        $min    Smallest size to use, even if it doesn't fit.
+	 * @return array{size: int, max_height: int, fits: bool} The size, the height to clip the text at
+	 *                                                       (whole lines), and whether all of it fits.
 	 */
-	public static function size( int $length, int $width, int $height, int $base, int $min ): array {
+	public static function size( int|string $text, int $width, int $height, int $base, int $min ): array {
+		$length = is_string( $text ) ? mb_strlen( $text ) : $text;
 		$width  = max( 1, $width );
 		$height = max( 1, $height );
 		$min    = max( 1, min( $min, $base ) );
 		$size   = $min;
+		$fits   = false;
 		for ( $fs = $base; $fs >= $min; $fs-- ) {
 			$per_line = max( 1, (int) floor( $width / ( $fs * self::CHAR_WIDTH ) ) );
 			$lines    = (int) ceil( max( 1, $length ) * self::WRAP_SLACK / $per_line );
+			if ( is_string( $text ) ) {
+				$lines = max( $lines, self::wrapped( $text, max( 1, (int) floor( $width / ( $fs * self::WORD_WIDTH ) ) ) ) );
+			}
 			if ( $lines * $fs * self::LINE_HEIGHT <= $height ) {
 				$size = $fs;
+				$fits = true;
 				break;
 			}
 		}
@@ -54,6 +65,23 @@ final class Fit {
 		return array(
 			'size'       => $size,
 			'max_height' => (int) ceil( $lines * $line ),
+			'fits'       => $fits,
 		);
+	}
+
+	/** How many lines a text takes when it wraps between words, at $per_line characters a line. */
+	private static function wrapped( string $text, int $per_line ): int {
+		$lines = 1;
+		$used  = 0;
+		foreach ( preg_split( '/\s+/u', trim( $text ) ) ?: array() as $word ) {
+			$length = mb_strlen( $word );
+			if ( $used > 0 && $used + 1 + $length > $per_line ) {
+				++$lines;
+				$used = $length;
+			} else {
+				$used += ( $used > 0 ? 1 : 0 ) + $length;
+			}
+		}
+		return $lines;
 	}
 }

@@ -21,7 +21,7 @@ final class Renderer {
 	public const SANS  = 'Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif';
 
 	/** Tokens whose values are URLs. */
-	private const URLS = array( 'image' );
+	private const URLS = array( 'image', 'thumb' );
 
 	/**
 	 * Build one ad's HTML.

@@ -149,7 +149,9 @@ final class Maker {
 
 		$values['kicker']      = $today
 			? (string) Integrations::setting( $integration, 'today_label' )
-			: ( '' !== ( $values['category'] ?? '' ) ? $values['category'] : $integration->label() );
+			: ( '' !== ( $values['category'] ?? '' ) ? $values['category'] : ( $values['kicker'] ?? $integration->label() ) );
+		$values['mark']        = $values['mark'] ?? '?';
+		$values['fit']         = 'contain' === ( $values['fit'] ?? '' ) ? 'contain' : 'cover';
 		$values['button']      = (string) Integrations::setting( $integration, 'button' );
 		$values['button_long'] = (string) Integrations::setting( $integration, 'button_long' );
 		$values['site']        = $site;
@@ -171,11 +173,12 @@ final class Maker {
 		);
 		// Ad Network's "open ads in a new tab" (image ads get it when shown; HTML ads carry it).
 		$new_tab = (bool) \AdNetwork\Settings::get( 'new_tab' );
-		$length  = mb_strlen( (string) ( $values['title'] ?? '' ) );
-		$image  = '' !== ( $values['image'] ?? '' );
-		$out    = array();
+		$title   = (string) ( $values['title'] ?? '' );
+		$image   = '' !== ( $values['image'] ?? '' );
+		$thumb   = '' !== ( $values['thumb'] ?? '' );
+		$out     = array();
 		foreach ( self::sizes() as $key => $size ) {
-			$measure = Layouts::measure( $size['layout'], $size['width'], $size['height'], $image, $length );
+			$measure = Layouts::measure( $size['layout'], $size['width'], $size['height'], $image, $title, $thumb );
 			$out[]   = array(
 				'id'   => self::versionId( $key ),
 				'size' => $key,
